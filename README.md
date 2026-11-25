@@ -9,7 +9,7 @@
 誰でも使える。ビルドは使う人それぞれのGitHubアカウントの中で動く（GitHubアカウントが必要）。
 
 1. 非公開リポジトリ `mc-build-uploads` を作る（https://github.com/new?name=mc-build-uploads&visibility=private）
-2. トークンを作る（https://github.com/settings/personal-access-tokens/new）
+2. トークンを作る（https://github.com/settings/personal-access-tokens/new?name=mc-build-uploads&expires_in=90&actions=write&contents=write&workflows=write）
    - Repository access: **Only select repositories** → `mc-build-uploads`
    - Permissions: **Actions / Contents / Workflows** を「Read and write」
 3. アプリの「設定」にトークンを貼って「保存して接続」
