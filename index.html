@@ -376,7 +376,7 @@ permissions:
   contents: write
 
 env:
-  KEEP_UPLOADS: "10"
+  KEEP_UPLOADS: "20"
 
 jobs:
   build:
@@ -582,6 +582,11 @@ jobs:
           gh api "repos/$GH_REPO/git/matching-refs/heads/upload/" --jq '.[].ref' \
             | sed 's#^refs/heads/##' | sort -r | tail -n +$((KEEP_UPLOADS + 1)) \
             | while read -r ref; do
+                # 同時に何個も投げた時に、まだビルド中のものを消さないよう、2時間以上前のものだけ消す
+                when=$(gh api "repos/$GH_REPO/commits/$ref" --jq '.commit.committer.date' 2>/dev/null || echo "")
+                [ -n "$when" ] || continue
+                age=$(( $(date +%s) - $(date -d "$when" +%s) ))
+                [ "$age" -gt 7200 ] || { echo "skip $ref (まだ新しい)"; continue; }
                 echo "delete $ref"
                 gh release delete "build-${ref#upload/}" --cleanup-tag -y 2>/dev/null || true
                 gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$ref" >/dev/null || true
