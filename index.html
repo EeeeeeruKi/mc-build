@@ -56,6 +56,9 @@ header.top .bar { display: flex; align-items: center; gap: 12px; padding-block: 
 .mark i.on { background: #b07a3c; }
 .brand { min-width: 0; flex: 1; }
 .brand h1 { font: 22px/1.1 var(--font-pixel); margin: 0; color: var(--ink-on-dark); text-shadow: 2px 2px 0 var(--shadow); letter-spacing: .03em; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding-bottom: 10px; }
+.tabs button { min-height: 36px; font-size: 14px; }
+.tabs button[aria-pressed="true"] { background: #3c8527; border-color: #fff; }
 .brand .repo { font: 12px/1.4 var(--font-mono); color: var(--mc-gray); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 main.wrap { display: flex; flex-direction: column; gap: 22px; padding-block: 18px; }
@@ -226,6 +229,10 @@ details > summary.hint { cursor: pointer; }
       </div>
       <button class="btn-small" id="btnSettings" type="button">設定</button>
     </div>
+    <div class="tabs" id="tabs" role="group" aria-label="ビルド先" hidden>
+      <button type="button" data-view="public" aria-pressed="true">公開ビルド</button>
+      <button type="button" data-view="beta" aria-pressed="false">beta（非公開）</button>
+    </div>
   </div>
 </header>
 
@@ -271,6 +278,7 @@ details > summary.hint { cursor: pointer; }
             <input class="mono" id="inUpTask" value="build" autocapitalize="off" spellcheck="false">
           </label>
         </div>
+        <p class="hint" id="routeHint"></p>
         <button class="btn-big" type="submit" id="btnUpload">クラフト開始</button>
       </form>
       <p class="hint" id="slotHint">左のスロットをタップして、modのフォルダ（build.gradle がある階層）をzipにしたものを選んでください。build/ や .gradle/ は自動で外します。</p>
@@ -284,18 +292,23 @@ details > summary.hint { cursor: pointer; }
       <p>ビルドは自分のGitHubアカウントの中で動きます。最初に一度だけ準備してください（GitHubアカウントが必要です）。</p>
       <ol class="guide">
         <li>
-          <b>非公開リポジトリを作る</b>
-          <p class="hint">名前は <code>mc-build-uploads</code> のまま、Private のまま「Create repository」を押してください。アップロードしたソースはここに置かれます。</p>
+          <b>公開リポジトリを作る</b>
+          <p class="hint">名前は <code>mc-build-public</code> のまま、Public のまま「Create repository」を押してください。ふだんのビルドはここで動きます（Actionsの時間が無制限）。アップロードしたソースとjarは誰でも見られます。</p>
+          <a class="btn btn-small" href="https://github.com/new?name=mc-build-public&amp;visibility=public&amp;description=Mod%E4%BD%9C%E6%A5%AD%E5%8F%B0%E3%81%AE%E5%85%AC%E9%96%8B%E3%83%93%E3%83%AB%E3%83%89%E7%BD%AE%E3%81%8D%E5%A0%B4" target="_blank" rel="noopener">GitHubで公開リポジトリを作る</a>
+        </li>
+        <li>
+          <b>非公開リポジトリを作る（beta用）</b>
+          <p class="hint">名前は <code>mc-build-uploads</code> のまま、Private のまま作ってください。表示名かバージョンに「beta」が入っているものだけ、ここで非公開でビルドします（Actionsは月2000分まで）。</p>
           <a class="btn btn-small" href="https://github.com/new?name=mc-build-uploads&amp;visibility=private&amp;description=Mod%E4%BD%9C%E6%A5%AD%E5%8F%B0%E3%81%AE%E3%82%A2%E3%83%83%E3%83%97%E3%83%AD%E3%83%BC%E3%83%89%E7%BD%AE%E3%81%8D%E5%A0%B4" target="_blank" rel="noopener">GitHubでリポジトリを作る</a>
         </li>
         <li>
           <b>トークンを作る</b>
-          <p class="hint">Repository access は「Only select repositories」で <code>mc-build-uploads</code> を選びます。Permissions で Actions・Contents・Workflows を追加して、全部「Read and write」にしてください。最後に出る <code>github_pat_…</code> をコピーします。</p>
+          <p class="hint">Repository access は「Only select repositories」で <code>mc-build-public</code> と <code>mc-build-uploads</code> の両方を選びます。Permissions で Actions・Contents・Workflows を追加して、全部「Read and write」にしてください。最後に出る <code>github_pat_…</code> をコピーします。</p>
           <a class="btn btn-small" href="https://github.com/settings/personal-access-tokens/new?name=mc-build-uploads&amp;expires_in=90&amp;actions=write&amp;contents=write&amp;workflows=write" target="_blank" rel="noopener">GitHubでトークンを作る</a>
         </li>
         <li>
           <b>下の設定にトークンを貼って「保存して接続」</b>
-          <p class="hint">接続できたら「ワークフローを追加」を押せば準備完了です。</p>
+          <p class="hint">接続できたら「ワークフローを追加」を押します。上のタブで「beta（非公開）」に切り替えて、そちらでも一度押せば準備完了です。</p>
         </li>
       </ol>
     </div>
@@ -309,10 +322,13 @@ details > summary.hint { cursor: pointer; }
         <input class="mono" id="inToken" type="password" placeholder="github_pat_…" autocapitalize="off" spellcheck="false" required>
       </label>
       <p class="hint">トークンはこの端末とGitHubの間だけでやりとりされ、ほかには送られません。</p>
-      <label class="f">アップロード先（非公開リポジトリ）
+      <label class="f">ふだんのビルド先（公開リポジトリ）
+        <input class="mono" id="inPublicRepo" placeholder="自分のGitHub名/mc-build-public" autocapitalize="off" spellcheck="false">
+      </label>
+      <label class="f">beta のビルド先（非公開リポジトリ）
         <input class="mono" id="inUploadRepo" placeholder="自分のGitHub名/mc-build-uploads" autocapitalize="off" spellcheck="false">
       </label>
-      <p class="hint">空のままなら「自分のGitHub名/mc-build-uploads」を使います。</p>
+      <p class="hint">空のままなら「自分のGitHub名/mc-build-public」「自分のGitHub名/mc-build-uploads」を使います。表示名かバージョンに「beta」が入っているものは非公開側、それ以外は公開側でビルドします。</p>
       <label class="check"><input type="checkbox" id="inRemember" checked> この端末にトークンを保存する</label>
       <div class="actions">
         <button type="submit">保存して接続</button>
@@ -601,8 +617,10 @@ const KEY = "modbench.v1";
 const DUR_KEY = "modbench.gradleSecs";
 const UPLOAD_WF = "upload-build.yml";
 const DEFAULT_REPO_NAME = "mc-build-uploads";
+const DEFAULT_PUBLIC_NAME = "mc-build-public";
+const isBeta = (s) => /beta/i.test(s || "");
 const JSZIP_URL = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
-const S = { uploadRepo: "", token: "", remember: true, upTask: "build" };
+const S = { uploadRepo: "", publicRepo: "", view: "public", token: "", remember: true, upTask: "build" };
 const $ = (id) => document.getElementById(id);
 const UPLOAD_YAML = $("uploadWorkflowYaml").textContent.replace(/^\n/, "");
 
@@ -757,7 +775,12 @@ function stamp() {
 }
 
 /* ---------- target ---------- */
-function ctx() { return { repo: S.uploadRepo || (login ? login + "/" + DEFAULT_REPO_NAME : ""), wf: UPLOAD_WF, yaml: UPLOAD_YAML }; }
+function repoFor(view) {
+  return view === "beta"
+    ? (S.uploadRepo || (login ? login + "/" + DEFAULT_REPO_NAME : ""))
+    : (S.publicRepo || (login ? login + "/" + DEFAULT_PUBLIC_NAME : ""));
+}
+function ctx() { return { repo: repoFor(S.view), wf: UPLOAD_WF, yaml: UPLOAD_YAML }; }
 const R = () => "/repos/" + ctx().repo;
 const info = () => infos[ctx().repo];
 
@@ -850,7 +873,10 @@ async function connect() {
   showError(""); setSectionsHidden();
   if (!S.token) { $("hdrRepo").textContent = "未設定"; $("secGuide").hidden = false; openSettings(); return; }
   const g = gen;
-  if (!S.uploadRepo && !login) {
+  if (S.view !== "beta") S.view = "public";
+  $("tabs").hidden = false;
+  $("tabs").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === S.view)));
+  if ((!S.uploadRepo || !S.publicRepo) && !login) {
     try { login = (await gh("/user")).login; }
     catch (e) { if (g === gen) { showError(explain(e, "アカウント")); $("secGuide").hidden = false; openSettings(); } return; }
     if (g !== gen) return;
@@ -862,7 +888,7 @@ async function connect() {
   } catch (e) {
     if (g !== gen) return;
     if (e.status === 404) {
-      showError(c.repo + " が見つかりません。まだ作っていなければ下の手順1で作ってください。作ってある時は、トークンの Repository access でこのリポジトリを選んでいるか確認してください。");
+      showError(c.repo + " が見つかりません。まだ作っていなければ下の手順" + (S.view === "beta" ? "2" : "1") + "で作ってください。作ってある時は、トークンの Repository access でこのリポジトリを選んでいるか確認してください。");
     } else showError(explain(e, "リポジトリ"));
     $("secGuide").hidden = false; openSettings();
     return;
@@ -871,7 +897,7 @@ async function connect() {
 
   $("secUpload").hidden = false;
   $("inUpTask").value = S.upTask || "build";
-  if (!info().private) showError("アップロード先が公開リポジトリです。アップロードしたソースは誰でも見られます。非公開にするか、別の非公開リポジトリを設定してください。");
+  if (S.view === "beta" && !info().private) showError("beta のビルド先が公開リポジトリです。beta のソースも誰でも見られます。非公開のリポジトリを設定してください。");
   $("secRuns").hidden = false;
   renderFurnace();
 
@@ -883,6 +909,20 @@ async function connect() {
     if (e.status === 404) showInstall(); else showError(explain(e, "ワークフロー"));
   }
   refreshAll();
+}
+$("tabs").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-view]");
+  if (!b || b.dataset.view === S.view || local) return;
+  S.view = b.dataset.view; saveState();
+  runsCache = []; trackRunId = null; pending = null; releaseByRun = new Map();
+  connect();
+});
+function updateRouteHint() {
+  if (!prepared) return;
+  const beta = isBeta($("inLabel").value) || isBeta(prepared.modVer);
+  $("routeHint").textContent = beta
+    ? "beta なので、非公開の " + repoFor("beta") + " でビルドします。"
+    : "公開の " + repoFor("public") + " でビルドします（ソースとjarは誰でも見られます）。";
 }
 function showInstall() {
   $("wfPath").textContent = ".github/workflows/" + ctx().wf;
@@ -1327,9 +1367,11 @@ async function onZipChosen(file) {
   $("upJavaHint").textContent = "";
   if (a.java) { $("inUpJava").value = a.java; $("upJavaHint").textContent = "MC " + a.mc + " → Java " + a.java + "（自動）"; }
   $("formUpload").hidden = false;
+  updateRouteHint();
   renderFurnace();
 }
 
+$("inLabel").addEventListener("input", updateRouteHint);
 $("inZip").addEventListener("change", (ev) => { onZipChosen(ev.target.files[0]); ev.target.value = ""; });
 ["dragenter", "dragover"].forEach((t) => $("dropZone").addEventListener(t, (e) => { e.preventDefault(); $("dropZone").classList.add("over"); }));
 ["dragleave", "drop"].forEach((t) => $("dropZone").addEventListener(t, () => $("dropZone").classList.remove("over")));
@@ -1347,6 +1389,14 @@ $("formUpload").addEventListener("submit", async (ev) => {
   const task = $("inUpTask").value.trim() || "build";
   S.upTask = task; saveState();
   btn.disabled = true; showError("");
+  const target = (isBeta(label) || isBeta(a.modVer)) ? "beta" : "public";
+  if (target !== S.view) {
+    S.view = target; saveState();
+    runsCache = []; trackRunId = null; pending = null; releaseByRun = new Map();
+    await connect();
+    if (!info()) { btn.disabled = false; return; }
+    if (!$("secInstall").hidden) { showError(ctx().repo + " にワークフローがまだありません。「ワークフローを追加」を押してから、もう一度クラフトしてください。"); btn.disabled = false; return; }
+  }
   const ref = "upload/" + stamp();
   craftLabel = label;
   try {
@@ -1413,6 +1463,7 @@ $("btnCopyYaml").addEventListener("click", () => copyText(ctx().yaml));
 /* ---------- settings ---------- */
 function openSettings() {
   $("inUploadRepo").value = S.uploadRepo;
+  $("inPublicRepo").value = S.publicRepo || "";
   $("inToken").value = S.token;
   $("inRemember").checked = S.remember !== false;
   $("secSettings").hidden = false;
@@ -1425,8 +1476,9 @@ $("btnSettings").addEventListener("click", () => {
 $("btnCancelSettings").addEventListener("click", () => { $("secSettings").hidden = true; });
 $("btnForget").addEventListener("click", () => {
   try { localStorage.removeItem(KEY); } catch (e) {}
-  Object.assign(S, { uploadRepo: "", token: "", upTask: "build" });
-  ["inUploadRepo", "inToken"].forEach((i) => ($(i).value = ""));
+  Object.assign(S, { uploadRepo: "", publicRepo: "", view: "public", token: "", upTask: "build" });
+  ["inUploadRepo", "inPublicRepo", "inToken"].forEach((i) => ($(i).value = ""));
+  $("tabs").hidden = true;
   login = ""; runsCache = []; trackRunId = null; pending = null;
   gen++; clearTimeout(pollTimer); setSectionsHidden();
   $("secGuide").hidden = false;
@@ -1438,8 +1490,9 @@ function normRepo(v) {
 }
 $("formSettings").addEventListener("submit", (ev) => {
   ev.preventDefault();
-  const up = normRepo($("inUploadRepo").value);
-  if (up && !/^[\w.-]+\/[\w.-]+$/.test(up)) { showError("リポジトリは「owner/名前」の形で入れてください。"); return; }
+  const up = normRepo($("inUploadRepo").value), pub = normRepo($("inPublicRepo").value);
+  if ([up, pub].some((r) => r && !/^[\w.-]+\/[\w.-]+$/.test(r))) { showError("リポジトリは「owner/名前」の形で入れてください。"); return; }
+  S.publicRepo = pub;
   const token = $("inToken").value.trim();
   if (token !== S.token) login = "";
   S.uploadRepo = up;
