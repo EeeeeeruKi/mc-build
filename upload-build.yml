@@ -32,10 +32,16 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Fetch upload
-        uses: actions/checkout@v5
-        with:
-          ref: ${{ inputs.upload_ref }}
-          path: upload
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ inputs.upload_ref }}
+        run: |
+          # git を使わずに取ってくる（SHA-256 形式のリポジトリでも動くように）
+          mkdir -p upload
+          gh api -H "Accept: application/vnd.github.raw+json" \
+            "repos/${{ github.repository }}/contents/source.zip?ref=$REF" > upload/source.zip
+          unzip -tq upload/source.zip > /dev/null || { echo "::error title=zipの中身::アップロードしたzipを読めませんでした"; exit 1; }
 
       - name: Unpack source
         id: unpack
